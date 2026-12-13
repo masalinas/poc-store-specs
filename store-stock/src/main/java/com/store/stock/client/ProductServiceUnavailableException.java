@@ -2,7 +2,9 @@ package com.store.stock.client;
 
 public class ProductServiceUnavailableException extends RuntimeException {
 
-    public ProductServiceUnavailableException(String message, Throwable cause) {
+    private static final long serialVersionUID = 1L;
+
+	public ProductServiceUnavailableException(String message, Throwable cause) {
         super(message, cause);
     }
 

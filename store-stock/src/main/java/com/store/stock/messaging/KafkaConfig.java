@@ -49,7 +49,7 @@ public class KafkaConfig {
     private final ObjectMapper objectMapper;
 
     @Bean
-    public NewTopic stockMovementsTopic() {
+    NewTopic stockMovementsTopic() {
         return TopicBuilder.name(stockKafkaProperties.getMovementsTopic())
                 .partitions(3)
                 .replicas(1)
@@ -57,7 +57,7 @@ public class KafkaConfig {
     }
 
     @Bean
-    public NewTopic stockMovementsDltTopic() {
+    NewTopic stockMovementsDltTopic() {
         return TopicBuilder.name(stockKafkaProperties.getDltTopic())
                 .partitions(1)
                 .replicas(1)
@@ -65,7 +65,7 @@ public class KafkaConfig {
     }
 
     @Bean
-    public ProducerFactory<String, Object> stockProducerFactory() {
+    ProducerFactory<String, Object> stockProducerFactory() {
         Map<String, Object> props = new HashMap<>(kafkaProperties.buildProducerProperties(null));
         KafkaConnectionDetails connectionDetails = kafkaConnectionDetailsProvider.getIfAvailable();
         if (connectionDetails != null) {
@@ -79,14 +79,14 @@ public class KafkaConfig {
     }
 
     @Bean
-    public KafkaTemplate<String, Object> stockKafkaTemplate(
+    KafkaTemplate<String, Object> stockKafkaTemplate(
             ProducerFactory<String, Object> stockProducerFactory) {
         return new KafkaTemplate<>(stockProducerFactory);
     }
 
     @Bean
     @Profile("worker")
-    public ConsumerFactory<String, StockMovementCommandPayload> stockMovementConsumerFactory() {
+    ConsumerFactory<String, StockMovementCommandPayload> stockMovementConsumerFactory() {
         Map<String, Object> props = new HashMap<>(kafkaProperties.buildConsumerProperties(null));
         KafkaConnectionDetails connectionDetails = kafkaConnectionDetailsProvider.getIfAvailable();
         if (connectionDetails != null) {
@@ -107,7 +107,7 @@ public class KafkaConfig {
 
     @Bean
     @Profile("worker")
-    public ConsumerRecordRecoverer stockMovementDltRecoverer(
+    ConsumerRecordRecoverer stockMovementDltRecoverer(
             KafkaTemplate<String, Object> stockKafkaTemplate) {
         return (record, exception) -> {
             StockMovementDeadLetterPayload payload = buildDeadLetterPayload(record, exception);
@@ -121,7 +121,7 @@ public class KafkaConfig {
 
     @Bean
     @Profile("worker")
-    public DefaultErrorHandler stockMovementErrorHandler(ConsumerRecordRecoverer stockMovementDltRecoverer) {
+    DefaultErrorHandler stockMovementErrorHandler(ConsumerRecordRecoverer stockMovementDltRecoverer) {
         FixedBackOff backOff = new FixedBackOff(
                 stockKafkaProperties.getRetryBackoffMs(),
                 stockKafkaProperties.getRetryMaxAttempts());
@@ -132,8 +132,7 @@ public class KafkaConfig {
 
     @Bean
     @Profile("worker")
-    public ConcurrentKafkaListenerContainerFactory<String, StockMovementCommandPayload>
-    stockMovementKafkaListenerContainerFactory(
+    ConcurrentKafkaListenerContainerFactory<String, StockMovementCommandPayload> stockMovementKafkaListenerContainerFactory(
             ConsumerFactory<String, StockMovementCommandPayload> stockMovementConsumerFactory,
             DefaultErrorHandler stockMovementErrorHandler) {
         ConcurrentKafkaListenerContainerFactory<String, StockMovementCommandPayload> factory =
@@ -190,9 +189,5 @@ public class KafkaConfig {
             current = current.getCause();
         }
         return null;
-    }
-
-    private String extractRawDataFromHeaderOrValue(Object value) {
-        return value == null ? null : value.toString();
     }
 }

@@ -4,7 +4,9 @@ import java.util.UUID;
 
 public class OperationNotFoundException extends RuntimeException {
 
-    public OperationNotFoundException(UUID operationId) {
+    private static final long serialVersionUID = 1L;
+
+	public OperationNotFoundException(UUID operationId) {
         super("Stock operation not found with operationId=" + operationId + ".");
     }
 }
