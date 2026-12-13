@@ -14,8 +14,8 @@ mkdir store-product && mkdir store-stock && mkdir store-portal
 
 # create store repo for specs inside parent folder
 openspec store setup --no-init-git
-name: store-specs
-path: ~/git/poc-store-specs/store-specs
+? Store name: store-specs
+? Where should this store live?: ~/git/poc-store-specs/store-specs
 
 # initialize OpenSpec skills and commands inside repo store (unique agent working set)
 cd store-specs
