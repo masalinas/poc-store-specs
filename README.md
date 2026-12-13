@@ -67,6 +67,9 @@ rules:
 
 # execute agent antigravity inside store repo and start coding
 agy
+
+# start openspec ui inside store repo
+npx openspecui@16
 ```
 
 ## 1. Project Structure
