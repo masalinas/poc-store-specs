@@ -282,6 +282,20 @@ class StockServiceEndToEndIntegrationTest {
                 .andExpect(jsonPath("$.status").value("UP"));
     }
 
+    @Test
+    void swaggerUiAndOpenApiDocsAreAccessible() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openapi").isNotEmpty())
+                .andExpect(jsonPath("$.paths['/api/v1/stock']").exists());
+
+        mockMvc.perform(get("/swagger-ui.html"))
+                .andExpect(status().is3xxRedirection());
+
+        mockMvc.perform(get("/swagger-ui/index.html"))
+                .andExpect(status().isOk());
+    }
+
     private void stubProduct(Long id, String code, String description, boolean active) {
         wireMock.stubFor(WireMock.get(urlEqualTo("/api/v1/products/" + id))
                 .willReturn(aResponse()
