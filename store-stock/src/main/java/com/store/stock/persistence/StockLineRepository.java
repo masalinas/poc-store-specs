@@ -13,7 +13,9 @@ public interface StockLineRepository
     default Optional<StockLineEntity> findByExactTuple(Long productId, String lot, LocalDate expirationDate) {
         Specification<StockLineEntity> spec = (root, query, cb) -> cb.and(
                 cb.equal(root.get("productId"), productId),
-                lot == null ? cb.isNull(root.get("lot")) : cb.equal(root.get("lot"), lot),
+                lot == null 
+                		? cb.isNull(root.get("lot"))
+                		: cb.equal(root.get("lot"), lot),
                 expirationDate == null
                         ? cb.isNull(root.get("expirationDate"))
                         : cb.equal(root.get("expirationDate"), expirationDate)
