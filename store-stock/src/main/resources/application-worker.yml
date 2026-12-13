@@ -1,0 +1,6 @@
+spring:
+  config:
+    activate:
+      on-profile: "worker & !api"
+  main:
+    web-application-type: none

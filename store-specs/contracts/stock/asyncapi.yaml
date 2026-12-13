@@ -1,0 +1,201 @@
+asyncapi: 2.6.0
+info:
+  title: Store Stock Kafka Messaging Contract
+  version: 1.0.0
+  description: |
+    Contract-first AsyncAPI 2.6.0 specification for asynchronous stock movement commands
+    processed by `store-stock` Kafka workers.
+
+    Deployment model:
+    - The `api` Spring profile produces `StockMovementCommand` messages to `stock.movements`
+      after returning HTTP `202 Accepted` (see `contracts/stock/openapi.yaml`).
+    - The `worker` Spring profile consumes `stock.movements` and applies stock mutations
+      to PostgreSQL, updating operation status (`COMPLETED` or `FAILED`).
+
+    Ordering guarantee:
+    - Every Kafka record MUST be keyed by `productId` (stringified `int64`) so all `ADD`
+      and `REMOVE` commands for the same product are processed in strict order within a partition.
+
+    Worker business rules:
+    - Exact matching key: `(productId, lot, expirationDate)` where `null` matches `null`.
+    - `ADD`:
+      - Validates that `productId` exists and is `active = true` in `store-product`; otherwise marks
+        the operation `FAILED` with `PRODUCT_NOT_FOUND` or `PRODUCT_INACTIVE`.
+      - If no matching stock line exists, inserts a new row with `quantity` and marks `COMPLETED`.
+      - If a matching stock line exists, increments `quantity` by the positive amount and marks `COMPLETED`.
+    - `REMOVE`:
+      - If no matching stock line exists, marks the operation `FAILED` with `STOCK_NOT_FOUND`.
+      - If requested `quantity` exceeds available stock, leaves stock unchanged and marks `FAILED`
+        with `INSUFFICIENT_STOCK`.
+      - If requested `quantity` equals available stock, physically deletes the stock row (never
+        leaving `quantity = 0`) and marks `COMPLETED`.
+      - If requested `quantity` is less than available stock, decrements `quantity` and marks `COMPLETED`.
+
+defaultContentType: application/json
+
+servers:
+  local:
+    url: localhost:9092
+    protocol: kafka
+    description: Local development Kafka broker
+
+channels:
+  stock.movements:
+    description: |
+      Primary Kafka topic for asynchronous stock addition (`ADD`) and removal (`REMOVE`) commands.
+      Partitioned by `productId` (Kafka message key).
+    publish:
+      operationId: consumeStockMovementCommand
+      summary: Consume a stock movement command (`worker` profile)
+      description: |
+        Consumed by `store-stock` Kafka workers to apply `ADD` or `REMOVE` business rules against
+        PostgreSQL and update the operation status table.
+      bindings:
+        kafka:
+          groupId:
+            type: string
+            enum:
+              - store-stock-workers
+          clientId:
+            type: string
+            example: store-stock-worker-1
+          bindingVersion: "0.4.0"
+      message:
+        $ref: "#/components/messages/StockMovementCommand"
+    subscribe:
+      operationId: publishStockMovementCommand
+      summary: Publish a stock movement command (`api` profile)
+      description: |
+        Published by the `store-stock` REST API when `POST /api/v1/stock/add` or
+        `POST /api/v1/stock/remove` accepts a valid request.
+      message:
+        $ref: "#/components/messages/StockMovementCommand"
+
+  stock.movements.dlt:
+    description: |
+      Dead-letter topic for unprocessable or poison `stock.movements` records that fail
+      deserialization or exhaust technical retries.
+    subscribe:
+      operationId: publishStockMovementDeadLetter
+      summary: Publish an unprocessable stock movement record to the DLT
+      message:
+        $ref: "#/components/messages/StockMovementDeadLetter"
+
+components:
+  messages:
+    StockMovementCommand:
+      name: StockMovementCommand
+      title: Stock Movement Command
+      summary: Command requesting an asynchronous stock addition (`ADD`) or removal (`REMOVE`).
+      contentType: application/json
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: Stringified `productId` (`int64`) used as the Kafka partition key to guarantee per-product ordering.
+            example: "1"
+          bindingVersion: "0.4.0"
+      payload:
+        $ref: "#/components/schemas/StockMovementCommandPayload"
+
+    StockMovementDeadLetter:
+      name: StockMovementDeadLetter
+      title: Stock Movement Dead Letter Event
+      summary: Wrapper or original record routed to `stock.movements.dlt` after technical processing failure.
+      contentType: application/json
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: Original Kafka partition key (`productId` when available).
+          bindingVersion: "0.4.0"
+      payload:
+        $ref: "#/components/schemas/StockMovementDeadLetterPayload"
+
+  schemas:
+    StockMovementCommandPayload:
+      type: object
+      additionalProperties: false
+      required:
+        - operationId
+        - operationType
+        - productId
+        - quantity
+        - requestedAt
+      properties:
+        operationId:
+          type: string
+          format: uuid
+          description: Unique identifier correlating this command with `GET /api/v1/stock/operations/{operationId}`.
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        operationType:
+          type: string
+          enum:
+            - ADD
+            - REMOVE
+          description: Stock movement direction (`ADD` to increase/create, `REMOVE` to decrease/delete).
+          example: "ADD"
+        productId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Foreign key referencing the `Product` entity in `store-product`.
+          example: 1
+        quantity:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+          description: Strictly positive quantity to add or remove.
+          example: 12.5
+        lot:
+          type:
+            - string
+            - "null"
+          maxLength: 50
+          description: Optional batch or lot identifier for exact-tuple stock matching.
+          example: "LOT-2026-01"
+        expirationDate:
+          type:
+            - string
+            - "null"
+          format: date
+          description: Optional expiration date in ISO-8601 format (YYYY-MM-DD) for exact-tuple stock matching.
+          example: "2027-06-30"
+        requestedAt:
+          type: string
+          format: date-time
+          description: UTC timestamp when the command was accepted by the API.
+          example: "2026-12-12T22:30:00Z"
+
+    StockMovementDeadLetterPayload:
+      type: object
+      required:
+        - originalTopic
+        - failedAt
+        - errorMessage
+      properties:
+        originalTopic:
+          type: string
+          description: Source topic where the message originated.
+          example: "stock.movements"
+        operationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Correlated `operationId` if extractable from the original message.
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        errorMessage:
+          type: string
+          description: Technical error reason explaining why the message could not be processed.
+          example: "Deserialization failed: invalid JSON payload."
+        rawPayload:
+          type:
+            - string
+            - "null"
+          description: Raw original message body preserved for inspection or replay.
+        failedAt:
+          type: string
+          format: date-time
+          description: UTC timestamp when the record was routed to the DLT.
+          example: "2026-12-12T22:30:05Z"

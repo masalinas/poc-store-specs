@@ -1,0 +1,33 @@
+schema: spec-driven
+context: |
+  Central specification store for the Store platform.
+  Target repositories (spec-free):
+  - store-product: Product catalog backend microservice (Spring Boot + PostgreSQL, local port 8080, PostgreSQL port 5432)
+  - store-stock: Inventory and stock backend microservice (Spring Boot + PostgreSQL, local port 8081, PostgreSQL port 5433)
+  - store-portal: Frontend web portal (local port 5173)
+
+  Contracts & language:
+  - API and event contracts live in `store-specs/contracts/<service>/` (`openapi.yaml`, `asyncapi.yaml`).
+  - All source code, SQL migrations, configuration, comments, and tests must be written in English.
+
+  Backend Java/Spring Boot conventions:
+  - Stack: Java 21, Spring Boot 3.4.x, Maven, PostgreSQL 16, Flyway (`spring.jpa.hibernate.ddl-auto=validate`).
+  - Package structure: `com.store.<service>` with layers `api`, `service`, `persistence`, and `mapper`.
+  - Always use Lombok (`@RequiredArgsConstructor`, `@Getter`, `@Setter`, `@Builder`, etc.) wherever applicable to avoid boilerplate (avoid `@Data` on JPA `@Entity` classes; prefer `@Getter`, `@Setter`, `@NoArgsConstructor`, `@AllArgsConstructor`, `@Builder`).
+  - DTO <-> Entity mapping: use MapStruct (`1.6.x`) with `componentModel = "spring"`, `unmappedTargetPolicy = ReportingPolicy.ERROR`, and `lombok-mapstruct-binding` configured in `maven-compiler-plugin` `<annotationProcessorPaths>` between `lombok` and `mapstruct-processor`.
+  - Observability & health: include `spring-boot-starter-actuator` exposing `health` (with liveness/readiness probes) and `info` web endpoints.
+  - Contract-first OpenAPI codegen: configure `openapi-generator-maven-plugin` (`useSpringBoot3=true`, `interfaceOnly=true`, `useTags=true`, `openApiNullable=false`, `skipDefaultInterface=true`) reading `${project.basedir}/../store-specs/contracts/<service>/openapi.yaml` via an overridable Maven property (`-D<service>.openapi.spec=...`).
+  - Error handling: return RFC 9457 `ProblemDetail` (`application/problem+json`) via `@RestControllerAdvice` for `400`, `404`, and `409` responses.
+  - Testing: unit tests with JUnit 5 + Mockito; integration tests with `@SpringBootTest` + `MockMvc` + Testcontainers PostgreSQL 16 (include `src/test/resources/docker-java.properties` with `api.version=1.44` for Docker Engine 29+ compatibility).
+
+  Frontend (`store-portal`) conventions:
+  - Consume backend APIs according to the OpenAPI contracts in `store-specs/contracts/`.
+rules:
+  proposal:
+    - Explicitly identify which target repositories (store-product, store-stock, store-portal) each change affects.
+  specs:
+    - Include verifiable scenarios for both success responses (`200`/`201`/`204`) and RFC 9457 error responses (`400`/`404`/`409`).
+  design:
+    - Document Flyway schema migrations, database constraint/concurrency handling, RFC 9457 ProblemDetail error mapping, and Testcontainers verification strategy for backend changes.
+  tasks:
+    - Prefix tasks with the target repository name (e.g., [store-product], [store-stock], [store-portal]).
