@@ -7,7 +7,7 @@ Product catalog and inventory stock management platform built with a **Contract-
 ## 0. Project Scaffolding
 ```shell
 # create parent folder
-mkdir -p ~/git/poc-store-microservice-specs && cd ~/git/poc-store-microservice-specs
+mkdir -p ~/git/poc-store-specs && cd ~/git/poc-store-specs
 
 # create all microservices backend and frontend repos inside parent folder
 mkdir store-product && mkdir store-stock && mkdir store-portal
@@ -15,21 +15,21 @@ mkdir store-product && mkdir store-stock && mkdir store-portal
 # create store repo for specs inside parent folder
 openspec store setup --no-init-git
 name: store-specs
-path: ~/git/poc-store-microservice-specs/store-specs
+path: ~/git/poc-store-specs/store-specs
 
 # initialize OpenSpec skills and commands inside repo store (unique agent working set)
 cd store-specs
 openspec init --tools antigravity
 
 # create workset for all parent repos
-openspec workset create poc-store-microservice-specs \
-  --member ~/git/poc-store-microservice-specs/store-specs \
-  --member product=~/git/poc-store-microservice-specs/store-product \
-  --member stock=~/git/poc-store-microservice-specs/store-stock \
-  --member portal=~/git/poc-store-microservice-specs/store-portal
+openspec workset create poc-store-specs \
+  --member ~/git/poc-store-specs/store-specs \
+  --member product=~/git/poc-store-specs/store-product \
+  --member stock=~/git/poc-store-specs/store-stock \
+  --member portal=~/git/poc-store-specs/store-portal
 
 # Configure project agent configurations
-Inside `~/git/poc-store-microservice-specs/store-specs/openspec/config.yaml` define general context and rules for all microservices
+Inside `~/git/poc-store-specs/store-specs/openspec/config.yaml` define general context and rules for all microservices
 
 schema: spec-driven
 context: |
