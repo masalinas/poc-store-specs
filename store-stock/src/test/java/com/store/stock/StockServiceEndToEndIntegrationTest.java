@@ -43,6 +43,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -294,6 +295,20 @@ class StockServiceEndToEndIntegrationTest {
 
         mockMvc.perform(get("/swagger-ui/index.html"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void asyncApiUiAndSpecAreAccessible() throws Exception {
+        mockMvc.perform(get("/asyncapi/asyncapi.yaml"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("asyncapi: 2.6.0")))
+                .andExpect(content().string(containsString("stock.movements")))
+                .andExpect(content().string(containsString("stock.movements.dlt")));
+
+        mockMvc.perform(get("/asyncapi-ui.html"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("asyncapi-component")))
+                .andExpect(content().string(containsString("/asyncapi/asyncapi.yaml")));
     }
 
     private void stubProduct(Long id, String code, String description, boolean active) {

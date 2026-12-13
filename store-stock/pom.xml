@@ -25,6 +25,7 @@
         <mapstruct.version>1.6.3</mapstruct.version>
         <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
         <stock.openapi.spec>${project.basedir}/../store-specs/contracts/stock/openapi.yaml</stock.openapi.spec>
+        <stock.asyncapi.spec>${project.basedir}/../store-specs/contracts/stock/asyncapi.yaml</stock.asyncapi.spec>
     </properties>
 
     <dependencies>
@@ -150,6 +151,26 @@
                                 <skipDefaultInterface>true</skipDefaultInterface>
                                 <useSwaggerUI>false</useSwaggerUI>
                             </configOptions>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-asyncapi-spec</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <copy file="${stock.asyncapi.spec}"
+                                      tofile="${project.build.outputDirectory}/static/asyncapi/asyncapi.yaml"
+                                      overwrite="true"/>
+                            </target>
                         </configuration>
                     </execution>
                 </executions>

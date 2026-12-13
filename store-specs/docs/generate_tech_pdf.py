@@ -58,10 +58,10 @@ TOC_ENTRIES: List[Tuple[str, str, int]] = [
     ("sec-7-1", "7.1 Dependencias Backend (store-product y store-stock)", 2),
     ("sec-7-2", "7.2 Dependencias Frontend (store-portal)", 2),
     ("sec-7-3", "7.3 Infraestructura Local, Contenedores y Calidad Verificada", 2),
-    ("sec-8", "8. Guía de Arranque Local, Swagger UI y Pruebas", 1),
+    ("sec-8", "8. Guía de Arranque Local, Swagger/AsyncAPI UI y Pruebas", 1),
     ("sec-8-1", "8.1 Prerrequisitos y Arranque de Infraestructura (Docker Compose)", 2),
     ("sec-8-2", "8.2 Arranque de Microservicios y Portal Web", 2),
-    ("sec-8-3", "8.3 Acceso a Swagger UI, Actuator y Pruebas Manuales (cURL)", 2),
+    ("sec-8-3", "8.3 Acceso a Swagger UI, AsyncAPI UI, Actuator y cURL", 2),
     ("sec-8-4", "8.4 Ejecución de Suites Automatizadas y Regeneración del PDF", 2),
 ]
 
@@ -561,7 +561,7 @@ SVG_ARCH_GLOBAL = """
   <text x="234" y="230" fill="#0f172a" font-size="8.8" font-weight="700">API (202 Accepted) + Worker (store-stock-workers)</text>
   <text x="234" y="245" fill="#334155" font-size="8.1">• POST /add y /remove → PENDING + Kafka (key=productId)</text>
   <text x="234" y="259" fill="#334155" font-size="8.1">• GET /stock enriquecido vía RestClient → store-product</text>
-  <text x="234" y="273" fill="#334155" font-size="8.1">• Swagger UI (/swagger-ui.html) + Actuator + MapStruct</text>
+  <text x="234" y="273" fill="#334155" font-size="8.1">• Swagger UI + AsyncAPI UI (/asyncapi-ui.html) + Actuator</text>
 
   <!-- Data & Messaging Column -->
   <rect x="512" y="72" width="296" height="218" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
@@ -588,7 +588,7 @@ SVG_ARCH_GLOBAL = """
   <rect x="24" y="330" width="244" height="28" rx="5" fill="#eff6ff" stroke="#93c5fd"/>
   <text x="146" y="348" text-anchor="middle" fill="#1e3a8a" font-size="8.6" font-weight="600">RFC 9457 ProblemDetail (400 / 404 / 409 / 503)</text>
   <rect x="284" y="330" width="252" height="28" rx="5" fill="#ecfdf5" stroke="#6ee7b7"/>
-  <text x="410" y="348" text-anchor="middle" fill="#065f46" font-size="8.6" font-weight="600">Actuator Health/Probes + Swagger UI (Springdoc)</text>
+  <text x="410" y="348" text-anchor="middle" fill="#065f46" font-size="8.4" font-weight="600">Actuator Probes + Swagger UI + AsyncAPI UI</text>
   <rect x="552" y="330" width="244" height="28" rx="5" fill="#f0f9ff" stroke="#7dd3fc"/>
   <text x="674" y="348" text-anchor="middle" fill="#0369a1" font-size="8.6" font-weight="600">Testcontainers PG 16 + Kafka + WireMock + Vitest</text>
 
@@ -783,7 +783,7 @@ def build_html(page_map: Dict[str, int]) -> str:
     </div>
     <div>
       <div class="meta-label">Observabilidad, Docs y Calidad</div>
-      <div class="meta-value">Actuator Probes • Swagger UI • MapStruct 1.6 • 57 Tests BE + Vitest FE</div>
+      <div class="meta-value">Actuator • Swagger UI • AsyncAPI UI • 58 Tests BE + Vitest FE</div>
     </div>
   </div>
 </section>
@@ -848,6 +848,8 @@ def build_html(page_map: Dict[str, int]) -> str:
       <strong>Observabilidad y Documentación Interactiva:</strong> Ambos microservicios exponen Spring Boot Actuator
       (<code>/actuator/health</code>, <code>liveness</code>, <code>readiness</code>, <code>/actuator/info</code>) y
       Swagger UI web mediante Springdoc OpenAPI (<code>/swagger-ui.html</code> y <code>/v3/api-docs</code>).
+      Adicionalmente, <code>store-stock</code> empaqueta el contrato <code>asyncapi.yaml</code> en build y sirve una
+      <strong>AsyncAPI UI</strong> Contract-First en <code>/asyncapi-ui.html</code> y <code>/asyncapi/asyncapi.yaml</code>.
     </li>
   </ul>
 
@@ -980,11 +982,12 @@ def build_html(page_map: Dict[str, int]) -> str:
     │   └── resources/
     │       ├── application.yml              <span class="cm"># Puerto 8081, perfiles default: api,worker, Kafka, Actuator</span>
     │       ├── application-worker.yml       <span class="cm"># Activa web-application-type: none cuando profile = "worker &amp; !api"</span>
+    │       ├── static/asyncapi-ui.html      <span class="cm"># UI interactiva AsyncAPI (@asyncapi/web-component → /asyncapi/asyncapi.yaml)</span>
     │       └── db/migration/
     │           └── V1__create_stock_tables.sql
     └── test/
         ├── resources/docker-java.properties
-        └── java/com/store/stock/            <span class="cm"># 33 tests: Mapper, Client, WebMvc, Persistence, Kafka, E2E y WorkerProfile</span></code></pre>
+        └── java/com/store/stock/            <span class="cm"># 34 tests: Mapper, Client, WebMvc, Persistence, Kafka, E2E y WorkerProfile</span></code></pre>
 
   <h3 id="sec-2-4">2.4 Repositorio store-portal (Portal Web Operador — React 19 + Vite)</h3>
   <pre class="code-block"><code>store-portal/
@@ -1203,9 +1206,11 @@ def build_html(page_map: Dict[str, int]) -> str:
       <strong>Mapeo compile-time:</strong> MapStruct <code>1.6.3</code> con <code>componentModel = "spring"</code> y
       <code>unmappedTargetPolicy = ReportingPolicy.ERROR</code>, encadenando <code>lombok</code> → <code>lombok-mapstruct-binding</code> →
       <code>mapstruct-processor</code> en <code>maven-compiler-plugin</code>.<br>
-      <strong>Salud y Swagger UI:</strong> Actuator expone <code>/actuator/health</code> (con <code>show-details: always</code> y
+      <strong>Salud, Swagger UI y AsyncAPI UI:</strong> Actuator expone <code>/actuator/health</code> (con <code>show-details: always</code> y
       <code>probes.enabled: true</code> para <code>liveness</code>/<code>readiness</code>) e <code>/actuator/info</code>.
-      Springdoc OpenAPI (<code>2.8.6</code>) expone <code>/swagger-ui.html</code> y <code>/v3/api-docs</code>.
+      Springdoc OpenAPI (<code>2.8.6</code>) expone <code>/swagger-ui.html</code> y <code>/v3/api-docs</code>. En <code>store-stock</code>,
+      <code>maven-antrun-plugin</code> copia <code>${{stock.asyncapi.spec}}</code> a <code>static/asyncapi/asyncapi.yaml</code> para servirlo junto a
+      <code>/asyncapi-ui.html</code> (<code>@asyncapi/web-component</code> vía CDN).
     </p>
   </div>
 </section>
@@ -1379,6 +1384,12 @@ def build_html(page_map: Dict[str, int]) -> str:
         <td>Exposición de Swagger UI web (<code>/swagger-ui.html</code>) y especificación JSON (<code>/v3/api-docs</code>).</td>
       </tr>
       <tr>
+        <td><code>maven-antrun-plugin</code> + <code>@asyncapi/web-component</code></td>
+        <td><code>3.1.0</code> / <code>1.4.10</code></td>
+        <td><code>store-stock</code></td>
+        <td>Empaquetado build-time de <code>asyncapi.yaml</code> (<code>-Dstock.asyncapi.spec</code>) y renderizado Contract-First en <code>/asyncapi-ui.html</code>.</td>
+      </tr>
+      <tr>
         <td><code>mapstruct</code> + <code>lombok</code> + <code>lombok-mapstruct-binding</code></td>
         <td><code>1.6.3</code> / <code>0.2.0</code></td>
         <td>Ambos</td>
@@ -1471,7 +1482,7 @@ def build_html(page_map: Dict[str, int]) -> str:
       <tr>
         <td><strong>Batería de Calidad</strong></td>
         <td>OpenSpec + Maven + Vitest</td>
-        <td>5/5 specs OpenSpec validadas; <strong>24/24</strong> tests en <code>store-product</code>; <strong>33/33</strong> tests en <code>store-stock</code>; tests y build de <code>store-portal</code>.</td>
+        <td>5/5 specs OpenSpec validadas; <strong>24/24</strong> tests en <code>store-product</code>; <strong>34/34</strong> tests en <code>store-stock</code>; tests y build de <code>store-portal</code>.</td>
       </tr>
     </tbody>
   </table>
@@ -1480,8 +1491,8 @@ def build_html(page_map: Dict[str, int]) -> str:
 <!-- ==================== SECCIÓN 8 ==================== -->
 <section class="page-break">
   <div class="section-banner" id="sec-8">
-    <h2>8. Guía de Arranque Local, Swagger UI y Pruebas</h2>
-    <p>Procedimiento paso a paso para levantar infraestructura, microservicios, portal web, documentación Swagger y suites de test.</p>
+    <h2>8. Guía de Arranque Local, Swagger/AsyncAPI UI y Pruebas</h2>
+    <p>Procedimiento paso a paso para levantar infraestructura, microservicios, portal web, Swagger/AsyncAPI UI y suites de test.</p>
   </div>
 
   <h3 id="sec-8-1">8.1 Prerrequisitos y Arranque de Infraestructura (Docker Compose)</h3>
@@ -1510,14 +1521,14 @@ mvn -f store-stock/pom.xml spring-boot:run -Dspring-boot.run.profiles=worker
 <span class="cm"># Terminal 3 — Portal Web React (http://localhost:5173)</span>
 cd store-portal &amp;&amp; npm install &amp;&amp; npm run generate:api &amp;&amp; npm run dev</code></pre>
 
-  <h3 id="sec-8-3">8.3 Acceso a Swagger UI, Actuator y Pruebas Manuales (cURL)</h3>
+  <h3 id="sec-8-3">8.3 Acceso a Swagger UI, AsyncAPI UI, Actuator y cURL</h3>
   <table>
     <thead>
       <tr>
-        <th style="width:20%;">Servicio</th>
-        <th style="width:32%;">Swagger UI / OpenAPI JSON</th>
-        <th style="width:28%;">Actuator Health &amp; Info</th>
-        <th style="width:20%;">Endpoint Base</th>
+        <th style="width:17%;">Servicio</th>
+        <th style="width:37%;">Swagger UI / AsyncAPI UI</th>
+        <th style="width:27%;">Actuator Health &amp; Info</th>
+        <th style="width:19%;">Endpoint Base</th>
       </tr>
     </thead>
     <tbody>
@@ -1529,7 +1540,7 @@ cd store-portal &amp;&amp; npm install &amp;&amp; npm run generate:api &amp;&amp
       </tr>
       <tr>
         <td><code>store-stock</code></td>
-        <td><code>http://localhost:8081/swagger-ui.html</code><br><code>http://localhost:8081/v3/api-docs</code></td>
+        <td><code>http://localhost:8081/swagger-ui.html</code><br><code>http://localhost:8081/v3/api-docs</code><br><code>http://localhost:8081/asyncapi-ui.html</code><br><code>http://localhost:8081/asyncapi/asyncapi.yaml</code></td>
         <td><code>http://localhost:8081/actuator/health</code><br><code>.../health/liveness</code> • <code>.../readiness</code></td>
         <td><code>/api/v1/stock</code></td>
       </tr>

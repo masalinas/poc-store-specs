@@ -142,8 +142,11 @@ poc-store-microservice-specs/
   - Deployments can scale roles independently with `--spring.profiles.active=api` (HTTP + Kafka producer only) or `--spring.profiles.active=worker` (Kafka consumer only, with `spring.main.web-application-type: none` activated via `on-profile: "worker & !api"`).
 - **Standardized HTTP Error Handling**:
   - All `4xx`/`5xx` HTTP errors return **RFC 9457 `ProblemDetail`** (`application/problem+json`), uniformly parsed and rendered by `store-portal`.
-- **Observability & Health**:
-  - Both backend services expose `/actuator/health` (including PostgreSQL status), `/actuator/health/liveness`, `/actuator/health/readiness`, and `/actuator/info`.
+- **Observability, Swagger UI & AsyncAPI UI**:
+  - Both backend services expose Spring Boot Actuator (`/actuator/health` with PostgreSQL status, `/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info`) and interactive **Swagger UI** (`/swagger-ui.html`, `/v3/api-docs`) via `springdoc-openapi-starter-webmvc-ui`.
+  - `store-stock` also packages `contracts/stock/asyncapi.yaml` at build time (`-Dstock.asyncapi.spec=...`) and exposes a Contract-First **AsyncAPI UI** at `/asyncapi-ui.html` (and raw YAML at `/asyncapi/asyncapi.yaml`) via `@asyncapi/web-component`.
+- **Technical Architecture Manual**:
+  - A full A4 technical PDF with clickable internal TOC and sidebar PDF outlines is maintained in `store-specs/docs/doc-tech.pdf` (regenerable via `uv run --with pypdf python3 store-specs/docs/generate_tech_pdf.py`).
 
 ---
 
@@ -152,8 +155,8 @@ poc-store-microservice-specs/
 | Layer | Repository | Core Technologies |
 |---|---|---|
 | **Specs & Contracts** | `store-specs` | OpenSpec (`spec-driven`), OpenAPI 3.0.3, AsyncAPI 2.6.0 |
-| **Products Backend** | `store-product` | Java 21, Spring Boot 3.4.5, Maven, Spring Data JPA, PostgreSQL 16, Flyway (`ddl-auto=validate`), OpenAPI Generator 7.12, MapStruct 1.6.3 + Lombok, Spring Boot Actuator, JUnit 5, Mockito, Testcontainers |
-| **Stock Backend** | `store-stock` | Java 21, Spring Boot 3.4.5, Maven, Spring Data JPA, Spring Kafka, Spring `RestClient`, PostgreSQL 16, Apache Kafka KRaft, Flyway, OpenAPI Generator 7.12, MapStruct 1.6.3 + Lombok, Spring Boot Actuator, JUnit 5, Mockito, Testcontainers (PostgreSQL + Kafka), WireMock, Awaitility |
+| **Products Backend** | `store-product` | Java 21, Spring Boot 3.4.5, Maven, Spring Data JPA, PostgreSQL 16, Flyway (`ddl-auto=validate`), OpenAPI Generator 7.12, Springdoc Swagger UI 2.8.6, MapStruct 1.6.3 + Lombok, Spring Boot Actuator, JUnit 5, Mockito, Testcontainers |
+| **Stock Backend** | `store-stock` | Java 21, Spring Boot 3.4.5, Maven, Spring Data JPA, Spring Kafka, Spring `RestClient`, PostgreSQL 16, Apache Kafka KRaft, Flyway, OpenAPI Generator 7.12, Springdoc Swagger UI 2.8.6, AsyncAPI Web Component UI, MapStruct 1.6.3 + Lombok, Spring Boot Actuator, JUnit 5, Mockito, Testcontainers (PostgreSQL + Kafka), WireMock, Awaitility |
 | **Web Portal** | `store-portal` | React 19, TypeScript 5.7, Vite 6 (dev proxy), Tailwind CSS v4, `openapi-typescript`, Vitest 3, React Testing Library, jsdom |
 
 ---
@@ -226,10 +229,10 @@ docker compose -f store-stock/docker-compose.yml up -d
 ### 2. Run Backend Microservices
 
 ```bash
-# store-product (http://localhost:8080, health: /actuator/health)
+# store-product (http://localhost:8080, Swagger UI: /swagger-ui.html, health: /actuator/health)
 mvn -f store-product/pom.xml spring-boot:run
 
-# store-stock (http://localhost:8081, api + worker profiles active by default)
+# store-stock (http://localhost:8081, Swagger UI: /swagger-ui.html, AsyncAPI UI: /asyncapi-ui.html)
 mvn -f store-stock/pom.xml spring-boot:run
 ```
 
@@ -250,3 +253,19 @@ mvn -f store-product/pom.xml test
 mvn -f store-stock/pom.xml test
 npm --prefix store-portal test && npm --prefix store-portal run build
 ```
+
+## 5 Some captures
+Product Swagger UI API Documentation
+![Product API Documentation](./store-specs/docs/images/product-api-documentation.png)
+
+Stock Swagger UI API Documentation
+![Stock API Documentation](./store-specs/docs/images/stock-api-documentation.png)
+
+Stock Swagger UI Async API Documentation
+![Stock Async API Documentation](./store-specs/docs/images/stock-async-api-documentation.png)
+
+Specs Management UI
+![Specs Management UI](./store-specs/docs/images/specs-management-ui.png)
+
+Store Portal
+![Store Portal](./store-specs/docs/images/store-portal.png)
